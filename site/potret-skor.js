@@ -3,8 +3,8 @@
 // butir) ke potret_skor: otomatis sekali sebulan saat admin membuka Skor,
 // atau manual dengan catatan. Riwayatnya ditampilkan sebagai tren dan
 // perubahan butir terhadap potret sebelumnya.
-import { SASARAN, gabungSyarat, BATAS_NA } from './syarat-unggul.js?v=8b19c321';
-import { BOBOT_TOTAL, SKOR_MAKS } from './bobot.js?v=5a460c17';
+import { SASARAN, gabungSyarat, BATAS_NA } from './syarat-unggul.js?v=9ed2a9fd';
+import { BOBOT_TOTAL, SKOR_MAKS } from './bobot.js?v=538d3d44';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

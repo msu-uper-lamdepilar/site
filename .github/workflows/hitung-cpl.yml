@@ -10,8 +10,11 @@
 name: Hitung CPL
 
 on:
-  schedule:
-    - cron: '30 18 * * *'
+  # Jadwal harian 01:30 WIB dimatikan (pemilik 2026-12-13): prodi ini belum memakai berkas nilai CPL dan
+  # CPL_KUNCI belum dipasang, sehingga jalan malam selalu gagal. Hitung hanya lewat Run workflow atau
+  # tombol "Hitung ulang sekarang". Untuk menyalakan lagi: pasang CPL_KUNCI, lalu kembalikan
+  #   schedule:
+  #     - cron: '30 18 * * *'
   workflow_dispatch:
     inputs:
       # Tetap didefinisikan karena tombol situs (Apps Script cplHitung_) mengirim inputs.paksa; GitHub menolak

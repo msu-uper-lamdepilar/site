@@ -7,9 +7,9 @@
 // ikut tampil pada publikasi/luaran/integrasi turunannya tanpa disalin.
 // st = { KB: karya_id -> [karya_bukti], INDUK: id -> karya } dari muatBuktiKarya.
 
-import { namaJenisBukti } from './rencana-bukti.js?v=6ca842ca';
-import { buangBerkas, PESAN_SAMPAH } from './hapus-berkas.js?v=cfa10ebe';
-import { htmlTautanButir, butirKarya, tsBaris } from './tautan-butir.js?v=2d720051';
+import { namaJenisBukti } from './rencana-bukti.js?v=01a09dc1';
+import { buangBerkas, PESAN_SAMPAH } from './hapus-berkas.js?v=675a4c30';
+import { htmlTautanButir, butirKarya, tsBaris } from './tautan-butir.js?v=4bbb7b46';
 import { urlPublikasi, aTautan, doiBaku } from './tautan-publikasi.js?v=f518b06a';
 
 /** Baris tautan publikasi (DOI atau URL) yang bisa diklik; '' bila bukan publikasi atau tanpa tautan (pemilik 2026-11-24). */

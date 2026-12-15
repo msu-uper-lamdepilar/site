@@ -710,7 +710,7 @@ public_site:
   news_url: null
 site_check:
   # Alamat situs terbit. Nilai sah: URL http/https. Asal: situs prodi.
-  url: https://GANTI-ORG.github.io/cv-site
+  url: https://msu-uper-lamdepilar.github.io/site
   # Browser yang dijalankan Selenium. Nilai sah: edge, chrome. Asal: usulan Claude 2026-11-05.
   browser: edge
   # Tanpa jendela; hanya berlaku bila tanpa login (--no-login). Nilai sah: true, false.
@@ -852,4 +852,4 @@ accreditation:
   # mis. lam-teknik-s1 (LAM Teknik, APS-AV 2025 1.0, Program Sarjana). Instrumen lain (LAM Teknik S2/S3, LAMEMBA,
   # LAMINFOKOM, LAMSPAK, LAMSAMA) ditambah dari dokumen resminya. Asal: keputusan pemilik 2026-11-24 (folder per
   # instrumen); lam-teknik-s1 = instrumen prodi ini (Dokumen Kurikulum K26 Bab 1, LAM Teknik).
-  instrument: lam-teknik-s1
+  instrument: lamdepilar-magister

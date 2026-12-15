@@ -2,16 +2,16 @@
 // kelengkapan.html mengambil data, modul ini menghitung. Aturan terisi sama
 // dengan halaman sumbernya: kotak narasi seperti narasi-led.html, bukti butir
 // seperti rekap bukti di skor.html.
-import { BUTIR_MANUAL } from './butir-manual.js?v=d3f77753';
-import { UNSUR_BUTIR, pihakUnsur, PIHAK, PJ_UNSUR } from './unsur-butir.js?v=f4b9c436';
-import { BUTIR_DATA } from './butir-data.js?v=1200f2d8';
-import { faktaNarasi, anggotaTim } from './led-isi.js?v=6c023f76';
-import { pisahKalimat } from './led-narasi.js?v=de37b676';
-import { masihKerangka } from './led-saran.js?v=17b7192d';
-import { JENIS_DOKUMEN, buktiButir } from './rencana-bukti.js?v=6ca842ca';
-import { nilaiCapaian, perluAnalisis } from './capaian-iku.js?v=a1bda1a1';
-import { LKPS } from './dokumen-instrumen.js?v=b440b487';
-import { BUTIR_LAM_TEKNIK } from './bobot.js?v=5a460c17';
+import { BUTIR_MANUAL } from './butir-manual.js?v=30485aae';
+import { UNSUR_BUTIR, pihakUnsur, PIHAK, PJ_UNSUR } from './unsur-butir.js?v=2615b807';
+import { BUTIR_DATA } from './butir-data.js?v=beef0184';
+import { faktaNarasi, anggotaTim } from './led-isi.js?v=b4657ad1';
+import { pisahKalimat } from './led-narasi.js?v=30ca02a8';
+import { masihKerangka } from './led-saran.js?v=eac1f8f6';
+import { JENIS_DOKUMEN, buktiButir } from './rencana-bukti.js?v=01a09dc1';
+import { nilaiCapaian, perluAnalisis } from './capaian-iku.js?v=ecc1dad4';
+import { LKPS } from './dokumen-instrumen.js?v=95768227';
+import { BUTIR_LAM_TEKNIK } from './bobot.js?v=538d3d44';
 
 // Tab Data prodi: [id tab, tabel, judul, butir, mesin LKPS]; sama dengan TABEL di data-prodi.html.
 // Elemen ke-5 = tab khusus satu mesin LKPS (mesinLkps di data-prodi.html); tanpa = semua instrumen.

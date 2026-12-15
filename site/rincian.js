@@ -19,7 +19,7 @@
    bukti), mhs, dana, ket1, ket2.
    ===================================================================== */
 
-import { namaJenisBukti } from './rencana-bukti.js?v=6ca842ca';
+import { namaJenisBukti } from './rencana-bukti.js?v=01a09dc1';
 
 const rapi = s => String(s ?? '').replace(/_/g, ' ');
 
