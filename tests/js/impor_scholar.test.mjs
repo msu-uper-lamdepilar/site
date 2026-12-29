@@ -1,9 +1,8 @@
-// site/impor-scholar.js and Code.gs scholar_profil: one Google Scholar profile page per admin click (owner 2026-12-29).
+// site/impor-scholar.js: Google Scholar profile page saved by the admin -> drafts (owner 2026-12-29).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-import { idScholar, bacaProfil, pecahTerbitan, jenisTerbitan, entriDari, drafEntri, namaMirip, pasangImporScholar } from '../../site/impor-scholar.js';
+import { idScholar, alamatProfil, bacaProfil, pecahTerbitan, jenisTerbitan, entriDari, drafEntri, namaMirip, pasangImporScholar } from '../../site/impor-scholar.js';
 
 const baris = (judul, penulis, terbit, tahun, sitasi, k) => `<tr class="gsc_a_tr"><td class="gsc_a_t"><a href="/citations?view_op=view_citation&amp;hl=en&amp;user=AbCdEfGhIjKl&amp;citation_for_view=AbCdEfGhIjKl:${k}" class="gsc_a_at">${judul}</a><div class="gs_gray">${penulis}</div><div class="gs_gray">${terbit}<span class="gs_oph">${tahun ? ', ' + tahun : ''}</span></div></td><td class="gsc_a_c"><a href="x" class="gsc_a_ac gs_ibl">${sitasi}</a></td><td class="gsc_a_y"><span class="gsc_a_h gsc_a_hc gs_ibl">${tahun}</span></td></tr>`;
 const HTML = `<div id="gsc_prf_in">Budi Contoh</div><table><tbody id="gsc_a_b">${
@@ -60,27 +59,10 @@ test('draft is for the chosen lecturer, without DOI when OpenAlex has no match',
   assert.equal(e.karya.doi, '10.1234/abc'); assert.equal(e.penulis.peran, 'penulis_pertama');
 });
 
-function gs(kode, isi) {
-  const panggil = [];
-  const c = { UrlFetchApp: { fetch: (u, o) => { panggil.push([u, o]); return { getResponseCode: () => kode, getContentText: () => isi }; } } };
-  vm.createContext(c);
-  vm.runInContext(readFileSync(new URL('../../apps-script/Code.gs', import.meta.url), 'utf8'), c);
-  return { panggil, jalan: (peran, id) => c.scholarProfil_({ peran }, { id }) };
-}
-
-test('Code.gs: admin only, one permitted request, no retry when Google refuses', () => {
-  const ok = gs(200, HTML), r = ok.jalan('admin', 'AbCdEfGhIjKl');
-  assert.equal(r.ok, true); assert.equal(ok.panggil.length, 1);
-  assert.match(ok.panggil[0][0], /^https:\/\/scholar\.google\.com\/citations\?user=AbCdEfGhIjKl&/);
-  assert.doesNotMatch(ok.panggil[0][0], /cstart/);
-  assert.equal(bacaProfil(r.html).baris.length, 3);
-  assert.throws(() => ok.jalan('dosen', 'AbCdEfGhIjKl'), /khusus peran admin/);
-  assert.throws(() => ok.jalan('admin', 'x&cstart=100'), /tidak sah/);
-  assert.equal(ok.panggil.length, 1);
-  for (const [k, isi] of [[429, ''], [403, ''], [200, 'unusual traffic']]) {
-    const t = gs(k, isi);
-    assert.throws(() => t.jalan('admin', 'AbCdEfGhIjKl'), /menolak/); assert.equal(t.panggil.length, 1);
-  }
+test('Buka profil: newest 100 first, no continuation pages; the site itself never requests Google Scholar', () => {
+  assert.equal(alamatProfil('AbCdEfGhIjKl'), 'https://scholar.google.com/citations?user=AbCdEfGhIjKl&hl=en&sortby=pubdate&pagesize=100');
+  const js = readFileSync(new URL('../../site/impor-scholar.js', import.meta.url), 'utf8');
+  assert.doesNotMatch(js, /\bfetch\(|UPLOAD_URL|cstart/);
 });
 
 test('empty lecturer list: the panel says so and links to Kelola dosen', () => {

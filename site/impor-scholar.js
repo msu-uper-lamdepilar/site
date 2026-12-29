@@ -1,14 +1,12 @@
-// Impor publikasi dari profil Google Scholar (pemilik 2026-12-29): admin memilih dosen, mengisi ID Google Scholar-nya, lalu
-// klik Ambil. Tidak ada jadwal: satu klik = satu permintaan ke satu halaman profil publik lewat Apps Script (Code.gs, kind
-// 'scholar_profil'). robots.txt Google Scholar (diperiksa 2026-12-29) mengizinkan /citations?user= dan melarang halaman
-// lanjutannya (cstart=), jadi paling banyak 100 karya terbaru per dosen. Bila Google menolak, situs tidak mengulang:
-// admin menyimpan halaman profil dari peramban dan memilih berkasnya di panel yang sama.
+// Impor publikasi dari profil Google Scholar (pemilik 2026-12-29): admin memilih dosen, mengisi ID Google Scholar-nya, klik
+// Buka profil (halaman profil terbuka di peramban admin sendiri), menyimpan halaman itu, lalu memilih berkasnya di sini.
+// Situs tidak mengambil sendiri: Google Scholar menolak permintaan dari Apps Script (HTTP 403, diuji di MSU 2026-12-29).
 // Hasil = draf atas nama dosen itu (penulis = dosen, pelapor = admin), dilengkapi admin yang mengimpor (ubah_karya hanya
 // menerima admin atau pelapor). Saat diajukan, pelapor berpindah ke dosennya (karya.html simpanUbah).
 // Fungsi murni di atas diuji tests/js/impor_scholar.test.mjs; panel (pasangImporScholar) di bawah.
 import { rapiDoi, judulRapi, tsDari, cariJudul, pilihCocok, drafDari, drafDariBib, bacaBibtex, teksBatas } from './impor-karya.js';
 
-export const MAKS_PROFIL = 100;
+export const MAKS_PROFIL = 100;   // karya per halaman profil; sisanya lewat Show more
 
 // ID dari alamat profil (…/citations?user=ID) atau ID polos; '' bila bukan ID Google Scholar.
 export function idScholar(teks) {
@@ -16,6 +14,9 @@ export function idScholar(teks) {
   const id = /[?&]user=/.test(t) ? (t.match(/[?&]user=([\w-]+)/) || [])[1] || '' : t;
   return /^[\w-]{12}$/.test(id) ? id : '';
 }
+
+// Halaman profil: karya terbaru dulu, 100 per halaman.
+export const alamatProfil = id => `https://scholar.google.com/citations?user=${id}&hl=en&sortby=pubdate&pagesize=${MAKS_PROFIL}`;
 
 const NAMA_ENTITAS = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const teksDari = h => String(h || '').replace(/<[^>]*>/g, '')
@@ -25,7 +26,7 @@ const teksDari = h => String(h || '').replace(/<[^>]*>/g, '')
     return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : '';
   }).replace(/\s+/g, ' ').trim();
 
-// Halaman profil (dari Apps Script, atau disimpan dari peramban) -> {nama, id, baris: [{judul, penulis, terbitan, tahun,
+// Halaman profil yang disimpan dari peramban -> {nama, id, baris: [{judul, penulis, terbitan, tahun,
 // sitasi, url}]}; null bila bukan halaman profil. Bentuk halaman diperiksa 2026-12-29.
 export function bacaProfil(html) {
   const h = String(html || '');
@@ -108,9 +109,9 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
   const pilihan = dosen.some(d => d.id === saya.id) || !saya.dtps ? dosen : [{ id: saya.id, nama: saya.nama }, ...dosen];
   if (!pilihan.some(d => d.id === DOSEN_PILIH)) DOSEN_PILIH = '';
   wadah.innerHTML = `<div class="panel"><h2>Impor Google Scholar</h2>
-    <p class="hint">Mengambil daftar karya dari profil Google Scholar seorang dosen, <b>satu kali setiap Anda klik Ambil</b>; tidak
-    berjalan sendiri. Yang terambil paling banyak ${MAKS_PROFIL} karya terbaru. Hasilnya disimpan sebagai <b>draf</b> atas nama
-    dosen itu, dan belum dihitung sampai Anda melengkapi dan mengajukannya.</p>
+    <p class="hint">Membaca daftar karya dari halaman profil Google Scholar seorang dosen yang Anda simpan sendiri. Tidak ada yang
+    berjalan otomatis. Hasilnya disimpan sebagai <b>draf</b> atas nama dosen itu, dan belum dihitung sampai Anda melengkapi dan
+    mengajukannya.</p>
     <div class="grid">
       <div class="fld"><label for="gs_dosen">Dosen <span class="req">*</span></label>
         <select id="gs_dosen"><option value="">— pilih dosen —</option>${pilihan.map(d =>
@@ -124,23 +125,26 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
         <input id="gs_tahun" type="number" min="1980" max="2100" value="${awal}">
         <div class="sub">Bawaan: tahun awal TS-2. Yang lebih lama tetap tampil dan bisa dicentang.</div></div>
     </div>
-    <div class="aksi"><button type="button" class="btn" id="gs_ambil">Ambil</button><span class="msg" id="gs_msg" role="status"></span></div>
-    <details class="impor" id="gs_berkas_box"><summary>Bila Google Scholar menolak: pilih berkas halaman profil</summary>
-      <p class="hint">Buka profil dosen itu di Chrome atau Edge, klik <b>Show more / Tampilkan lainnya</b> di bawah daftar sampai habis,
-      tekan <b>Ctrl+S</b>, pilih jenis <b>Webpage, Complete</b> (Halaman web, lengkap), lalu pilih berkas <code>.html</code>-nya di sini.
-      Ekspor BibTeX (<code>.bib</code>) dari dosennya juga bisa.</p>
-      <div class="fld"><input type="file" id="gs_berkas" accept=".html,.htm,.bib,.bibtex,.txt"></div></details>
+    <ol class="hint" style="margin-top:14px">
+      <li>Klik <b>Buka profil</b>. Halaman dengan ${MAKS_PROFIL} karya terbaru terbuka di tab baru; klik <b>Show more</b> di bawah daftarnya
+        hanya bila perlu yang lebih lama.</li>
+      <li>Di tab itu tekan <b>Ctrl+S</b>, pilih jenis <b>Webpage, Complete</b> (Halaman web, lengkap), lalu simpan.</li>
+      <li>Kembali ke sini dan pilih berkas <code>.html</code>-nya. Ekspor BibTeX (<code>.bib</code>) dari dosennya juga bisa.</li></ol>
+    <div class="aksi"><button type="button" class="btn" id="gs_buka">Buka profil</button></div>
+    <div class="fld" style="margin-top:14px"><label for="gs_berkas">Berkas halaman profil</label>
+      <input type="file" id="gs_berkas" accept=".html,.htm,.bib,.bibtex,.txt"></div>
+    <p><span class="msg" id="gs_msg" role="status"></span></p>
     <div id="gs_hasil"></div></div>
     <div class="panel"><h2 id="gs_jdraf">Draf hasil impor</h2><div id="gs_draf" class="kosong">Memuat…</div></div>`;
   const $ = id => wadah.querySelector('#' + id);
   const tulis = (t, cls = '') => { const m = $('gs_msg'); m.className = 'msg' + (cls ? ' ' + cls : ''); m.textContent = t; };
   let calon = [], PROFIL = '', D = null, ADA = null, sibuk = false, batas = null;
 
-  const kunci = ya => { sibuk = ya; ['gs_ambil', 'gs_dosen', 'gs_berkas', 'gs_simpan'].forEach(i => { if ($(i)) $(i).disabled = ya; }); };
+  const kunci = ya => { sibuk = ya; ['gs_buka', 'gs_dosen', 'gs_berkas', 'gs_simpan'].forEach(i => { if ($(i)) $(i).disabled = ya; }); };
   const kerja = f => async (...a) => {
     if (sibuk) return;
     kunci(true);
-    try { await f(...a); } catch (e) { tulis('Gagal: ' + (e.message || e), 'err'); } finally { if ($('gs_ambil')) kunci(false); }
+    try { await f(...a); } catch (e) { tulis('Gagal: ' + (e.message || e), 'err'); } finally { if ($('gs_buka')) kunci(false); }
   };
 
   async function muatDosen() {
@@ -203,32 +207,19 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
     if (!p) throw new Error('isi ini bukan halaman profil Google Scholar.');
     PROFIL = p.nama;
     if (!p.baris.length) throw new Error(`profil "${p.nama}" tidak memuat karya.`);
+    const diisi = idScholar($('gs_id').value);
+    if (diisi && p.id && diisi !== p.id) throw new Error(`berkas ini profil "${p.nama}" (ID ${p.id}), bukan ID yang diisi (${diisi}).`);
     await olah(p.baris.map(entriDari), `Profil "${p.nama}" untuk ${D.nama}. Pastikan orangnya sama.`,
       namaMirip(p.nama, D.nama) ? '' : 'PERIKSA: nama profil tidak mirip nama dosen yang dipilih. ');
   };
 
-  $('gs_ambil').onclick = kerja(async () => {
-    calon = []; gambar();
-    D = await muatDosen();
+  $('gs_buka').onclick = () => {
+    if (!$('gs_dosen').value) return tulis('Pilih dosennya dulu.', 'err');
     const id = idScholar($('gs_id').value);
-    if (!id) throw new Error('ID Google Scholar tidak dikenali. Tempel alamat profilnya, yang memuat user=….');
-    const U = String(window.UPLOAD_URL || '').trim();
-    if (!U) throw new Error('Apps Script belum dipasang (UPLOAD_URL kosong). Pakai berkas halaman profil di bawah.');
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) throw new Error('Sesi masuk habis. Muat ulang halaman lalu masuk lagi.');
-    tulis('Mengambil profil Google Scholar…');
-    // text/plain: tanpa preflight CORS (tidak dilayani Apps Script).
-    const res = await fetch(U, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ token: session.access_token, kind: 'scholar_profil', id }) });
-    const out = await res.json();
-    if (!out.ok) {
-      $('gs_berkas_box').open = true;
-      throw new Error(/tidak dikenal|Pilih tahun/.test(out.error || '')
-        ? 'Apps Script prodi belum diperbarui untuk Google Scholar (tempel ulang Code.gs, lalu deploy versi baru).'
-        : out.error || 'profil tidak bisa diambil.');
-    }
-    await dariHtml(out.html);
-  });
+    if (!id) return tulis('ID Google Scholar tidak dikenali. Tempel alamat profilnya, yang memuat user=….', 'err');
+    window.open(alamatProfil(id), '_blank', 'noopener');
+    tulis('Profil dibuka di tab baru. Simpan halamannya (Ctrl+S), lalu pilih berkasnya di atas.');
+  };
 
   $('gs_berkas').onchange = kerja(async () => {
     const f = $('gs_berkas').files[0];
