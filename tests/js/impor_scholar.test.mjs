@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { idScholar, alamatProfil, bacaProfil, pecahTerbitan, jenisTerbitan, entriDari, drafEntri, namaMirip, pasangImporScholar } from '../../site/impor-scholar.js';
+import { idScholar, alamatProfil, bacaProfil, pecahTerbitan, jenisTerbitan, entriDari, drafEntri, namaMirip, pasangImporScholar, drafImpor } from '../../site/impor-scholar.js';
 
 const baris = (judul, penulis, terbit, tahun, sitasi, k) => `<tr class="gsc_a_tr"><td class="gsc_a_t"><a href="/citations?view_op=view_citation&amp;hl=en&amp;user=AbCdEfGhIjKl&amp;citation_for_view=AbCdEfGhIjKl:${k}" class="gsc_a_at">${judul}</a><div class="gs_gray">${penulis}</div><div class="gs_gray">${terbit}<span class="gs_oph">${tahun ? ', ' + tahun : ''}</span></div></td><td class="gsc_a_c"><a href="x" class="gsc_a_ac gs_ibl">${sitasi}</a></td><td class="gsc_a_y"><span class="gsc_a_h gsc_a_hc gs_ibl">${tahun}</span></td></tr>`;
 const HTML = `<div id="gsc_prf_in">Budi Contoh</div><table><tbody id="gsc_a_b">${
@@ -68,9 +68,18 @@ test('Buka profil: newest 100 first, no continuation pages; the site itself neve
 test('empty lecturer list: the panel says so and links to Kelola dosen', () => {
   const panel = dosen => {
     const el = { value: '' }, wadah = { innerHTML: '', querySelector: () => el };
-    pasangImporScholar(wadah, { sb: null, saya: { id: 'a', nama: 'Admin', dtps: false }, dosen, ubah() {} });
+    const kosong = { select: () => kosong, eq: () => kosong, order: () => kosong, limit: async () => ({ data: [], error: null }) };
+    pasangImporScholar(wadah, { sb: { from: () => kosong }, saya: { id: 'a', nama: 'Admin', dtps: false }, dosen, ubah() {} });
     return wadah.innerHTML;
   };
   assert.match(panel([]), /Belum ada dosen yang bisa dipilih[\s\S]*kelola-dosen\.html/);
   assert.doesNotMatch(panel([{ id: 'b', nama: 'Budi' }]), /Belum ada dosen yang bisa dipilih/);
+});
+
+test('drafts shown to every admin: own and on-behalf ones, never a lecturer\'s own draft', () => {
+  const k = (id, lapor, ...ps) => ({ id, dilaporkan_oleh: lapor, karya_penulis: ps.map(dosen_id => ({ dosen_id })) });
+  const data = [k(1, 'adminA', 'd1'), k(2, 'adminB', 'd2'), k(3, 'd1', 'd1', 'adminA'), k(4, 'adminA', 'adminA'), k(5, 'adminB')];
+  const ids = (...a) => drafImpor(data, ...a).map(x => x.id);
+  assert.deepEqual(ids('adminA', ''), [1, 2, 4]); assert.deepEqual(ids('adminB', ''), [1, 2]);
+  assert.deepEqual(ids('adminA', 'd2'), [2]); assert.deepEqual(drafImpor(null, 'x', ''), []);
 });

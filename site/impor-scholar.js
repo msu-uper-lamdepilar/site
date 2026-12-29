@@ -1,8 +1,8 @@
 // Impor publikasi dari profil Google Scholar (pemilik 2026-12-29): admin memilih dosen, mengisi ID Google Scholar-nya, klik
 // Buka profil (halaman profil terbuka di peramban admin sendiri), menyimpan halaman itu, lalu memilih berkasnya di sini.
 // Situs tidak mengambil sendiri: Google Scholar menolak permintaan dari Apps Script (HTTP 403, diuji di MSU 2026-12-29).
-// Hasil = draf atas nama dosen itu (penulis = dosen, pelapor = admin), dilengkapi admin yang mengimpor (ubah_karya hanya
-// menerima admin atau pelapor). Saat diajukan, pelapor berpindah ke dosennya (karya.html simpanUbah).
+// Hasil = draf atas nama dosen itu (penulis = dosen, pelapor = admin); semua admin melihat, melengkapi, dan mengajukannya
+// (pemilik 2026-12-29, patch-draf-impor-admin.sql). Saat diajukan, pelapor berpindah ke dosennya (karya.html simpanUbah).
 // Fungsi murni di atas diuji tests/js/impor_scholar.test.mjs; panel (pasangImporScholar) di bawah.
 import { rapiDoi, judulRapi, tsDari, cariJudul, pilihCocok, drafDari, drafDariBib, bacaBibtex, teksBatas } from './impor-karya.js';
 
@@ -82,6 +82,13 @@ export function namaMirip(a, b) {
   return [...kata(b)].some(k => x.has(k));
 }
 
+// Draf di panel admin: milik sendiri, atau diimpor admin lain untuk dosen (pelapor bukan penulis). Draf rekan yang mencantumkan
+// admin ini sebagai penulis tidak ikut. idDosen kosong = semua dosen.
+export const drafImpor = (data, idSaya, idDosen) => (data || []).filter(k => {
+  const ps = (k.karya_penulis || []).map(p => p.dosen_id);
+  return ps.length && (k.dilaporkan_oleh === idSaya || !ps.includes(k.dilaporkan_oleh)) && (!idDosen || ps.includes(idDosen));
+});
+
 // Baris profil -> entri berbentuk BibTeX, supaya memakai jalur impor yang sama (pilihCocok, drafDariBib).
 export function entriDari(b) {
   const j = jenisTerbitan(b.terbitan);
@@ -110,8 +117,8 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
   if (!pilihan.some(d => d.id === DOSEN_PILIH)) DOSEN_PILIH = '';
   wadah.innerHTML = `<div class="panel"><h2>Impor Google Scholar</h2>
     <p class="hint">Membaca daftar karya dari halaman profil Google Scholar seorang dosen yang Anda simpan sendiri. Tidak ada yang
-    berjalan otomatis. Hasilnya disimpan sebagai <b>draf</b> atas nama dosen itu, dan belum dihitung sampai Anda melengkapi dan
-    mengajukannya.</p>
+    berjalan otomatis. Hasilnya disimpan sebagai <b>draf</b> atas nama dosen itu, dan belum dihitung sampai dilengkapi dan
+    diajukan. Semua admin melihat dan bisa mengubah draf itu.</p>
     <div class="grid">
       <div class="fld"><label for="gs_dosen">Dosen <span class="req">*</span></label>
         <select id="gs_dosen"><option value="">— pilih dosen —</option>${pilihan.map(d =>
@@ -270,7 +277,7 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
       tulis(`Menyimpan draf ${jadi + 1}/${pilih.length}…`);
       const { data: k, error } = await sb.from('karya').insert({ ...c.d.karya, dilaporkan_oleh: saya.id }).select('id').single();
       if (error) {
-        c.ket = error.code === '23505' ? 'DOI ini sudah tercatat, mungkin masih draf milik dosen lain.' : 'Gagal: ' + error.message;
+        c.ket = error.code === '23505' ? 'DOI ini sudah tercatat, mungkin di draf pribadi seorang dosen.' : 'Gagal: ' + error.message;
         galat.push(c); continue;
       }
       const { error: eP } = await sb.from('karya_penulis').insert({ karya_id: k.id, dosen_id: D.id,
@@ -288,24 +295,32 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
     await muatDraf();
   }
 
-  // Draf yang dibuat admin ini untuk dosen terpilih (draf admin lain tidak terlihat: aturan akses basis data).
+  // Draf impor semua admin (pelapor bukan penulis karyanya; aturan akses: patch-draf-impor-admin.sql), ditambah draf sendiri.
+  // Tanpa dosen terpilih: semua dosen.
   async function muatDraf() {
     const box = $('gs_draf'), id = $('gs_dosen').value;
-    if (!id) { box.className = 'kosong'; box.textContent = 'Pilih dosen untuk melihat drafnya.'; return; }
-    const { data, error } = await sb.from('karya').select('id,judul,tahun,nama_terbitan,karya_penulis(dosen_id)')
-      .eq('status', 'draf').eq('dilaporkan_oleh', saya.id).order('tahun', { ascending: false }).limit(1000);
+    const { data, error } = await sb.from('karya').select('id,judul,tahun,nama_terbitan,dilaporkan_oleh,karya_penulis(dosen_id)')
+      .eq('status', 'draf').order('tahun', { ascending: false }).limit(1000);
+    const xs = drafImpor(data, saya.id, id);
+    const lain = [...new Set(xs.map(k => k.dilaporkan_oleh))].filter(x => x !== saya.id);
+    const { data: ds } = lain.length ? await sb.from('dosen').select('id,nama').in('id', lain) : { data: [] };
     if (!box.isConnected || id !== $('gs_dosen').value) return;
-    const xs = (data || []).filter(k => (k.karya_penulis || []).some(p => p.dosen_id === id));
+    const nama = new Map([...pilihan, ...(ds || [])].map(d => [d.id, d.nama]));
     $('gs_jdraf').textContent = 'Draf hasil impor' + (xs.length ? ` (${xs.length})` : '');
-    if (error || !xs.length) { box.className = 'kosong'; box.textContent = error?.message || 'Belum ada draf untuk dosen ini.'; return; }
+    if (error || !xs.length) { box.className = 'kosong'; box.textContent = error?.message || (id ? 'Belum ada draf untuk dosen ini.' : 'Belum ada draf.'); return; }
     box.className = '';
-    box.innerHTML = xs.map(k => `<div class="karya"><b>${esc(k.judul)}</b><span>${esc(k.tahun)} · ${esc(k.nama_terbitan || 'tanpa nama terbitan')}</span>
+    const oleh = k => k.dilaporkan_oleh === saya.id ? 'Anda' : nama.get(k.dilaporkan_oleh) || 'admin lain';
+    box.innerHTML = `<p class="hint">Semua admin melihat daftar ini dan bisa melengkapi, mengajukan, atau menghapus drafnya.${
+      id ? '' : ' Pilih dosen di atas untuk menyaring.'}</p>` + xs.map(k => `<div class="karya"><b>${esc(k.judul)}</b>
+      <span>${esc(k.tahun)} · ${esc(k.nama_terbitan || 'tanpa nama terbitan')}</span>
+      <span>Dosen: ${esc((k.karya_penulis || []).map(p => nama.get(p.dosen_id) || 'dosen nonaktif').join(', '))} · Diimpor oleh ${esc(oleh(k))}</span>
       <div class="aksi"><button type="button" class="btn sm" data-gs-ubah="${esc(k.id)}">Lengkapi &amp; ajukan</button>
       <button type="button" class="btn danger sm" data-gs-hapus="${esc(k.id)}">Hapus</button></div></div>`).join('');
     box.querySelectorAll('[data-gs-ubah]').forEach(b => { b.onclick = () => ubah(b.dataset.gsUbah); });
     box.querySelectorAll('[data-gs-hapus]').forEach(b => { b.onclick = async () => {
-      if (!confirm('Hapus draf ini?')) return;
-      const { error: e } = await sb.from('karya').delete().eq('id', b.dataset.gsHapus);
+      const k = xs.find(x => x.id === b.dataset.gsHapus);
+      if (!confirm(`Hapus draf "${k.judul}" (diimpor oleh ${oleh(k)})?`)) return;
+      const { error: e } = await sb.from('karya').delete().eq('id', k.id);
       if (e) alert('Gagal menghapus: ' + e.message);
       muatDraf();
     }; });
