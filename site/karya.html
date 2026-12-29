@@ -288,6 +288,7 @@ let KLAIM_FORMULIR = new Set();   // id klaim yang formulirnya sudah ada (kolom 
 import { hitungVerifikasi } from './verifikasi-hitung.js?v=5b8daa1c';
 import { daftarDoi, ambilDoi, drafDari, rapiDoi, sitasiTahunan, cariJudul, bacaBibtex, judulRapi, pilihCocok,
   drafDariBib, teksBatas, karyaOrcid, isianFormDari, KOLOM_FORM_DOI } from './impor-karya.js?v=62725118';
+import { pasangImporScholar } from './impor-scholar.js';   // admin (pemilik 2026-12-29)
 import { SUMBER_SITASI } from './sitasi.js?v=71eefb0e';
 
 const app = document.getElementById('app');
@@ -383,7 +384,8 @@ function layarUtama(){
   const tabs = [['publikasi','Publikasi'],['kegiatan','Penelitian dan PkM'],
                 ['luaran','Luaran & HKI'],['rekognisi','Rekognisi'],
                 ['integrasi','Integrasi MK'],['prestasi','Prestasi mahasiswa'],
-                ...(staf() ? [] : [['saya','Karya saya']]),['semua','Karya prodi']];
+                ...(staf() ? [] : [['saya','Karya saya']]),['semua','Karya prodi'],
+                ...(saya.peran === 'admin' ? [['scholar','Impor Google Scholar']] : [])];
   // Dosen lain diisi admin di Data prodi (pemilik 2026-11-06).
   if(saya.dtps && !staf()) tabs.splice(tabs.findIndex(t => t[0] === 'saya'), 0, ['bkd','BKD saya']);
   // Verifikasi admin pindah ke halaman sendiri (pemilik 2026-11-08).
@@ -416,6 +418,7 @@ const buka = t => FORM[t]
   ? tampilForm(t)
   : ({saya:karyaSaya, semua:karyaProdi,
       prestasi:() => pasangPrestasi(document.getElementById('isi'), { sb, saya, dosen: dosenList }),
+      scholar:() => pasangImporScholar(document.getElementById('isi'), { sb, saya, dosen: dosenList, ubah: id => bukaUbah(id, 'admin') }),
       bkd:() => pasangBkd(document.getElementById('isi'), { sb, saya })})[t]();
 
 // Tandai tab t lalu buka isinya (dipakai form ubah: Batal / selesai).
@@ -692,7 +695,7 @@ function tampilForm(key, ubah = null){
       frmU.inert = false; frmU.style.opacity = '';
       if(fmU.textContent === 'Memuat isian…') fmU.textContent = '';
     });
-    document.getElementById('batalUbah').onclick = () => bukaTab(olehAdmin ? 'semua' : 'saya');
+    document.getElementById('batalUbah').onclick = () => bukaTab(olehAdmin ? (ubah.k.status === 'draf' ? 'scholar' : 'semua') : 'saya');
     document.getElementById('frm').onsubmit = e=>{ e.preventDefault(); simpanUbah(key, ubah); };
     // Simpan draf: tanpa pemeriksaan isian wajib, tidak dikirim ke admin.
     const sd = document.getElementById('subDraf');
@@ -1842,16 +1845,21 @@ async function simpanUbah(key, { k, mode, tetapDraf }){
     if(ajukan){
       const { error: eA } = await sb.rpc('ajukan_karya', { k: k.id });
       if(eA) throw eA;
+      // Draf impor admin: pelapornya berpindah ke dosennya begitu diajukan, supaya ia bisa mengubahnya sendiri (2026-12-29).
+      if(mode === 'admin' && pelaku() !== k.dilaporkan_oleh){
+        const { error: eL } = await sb.from('karya').update({ dilaporkan_oleh: pelaku() }).eq('id', k.id);
+        if(eL) throw eL;
+      }
     }
     alert(!adaData && !ajukan ? 'Sitasi tersimpan.'
-      : mode === 'admin' ? 'Perubahan tersimpan. Status karya tidak berubah; perubahan tercatat di Jejak.'
+      : mode === 'admin' && !draf ? 'Perubahan tersimpan. Status karya tidak berubah; perubahan tercatat di Jejak.'
       : mode === 'ajuan'
       ? 'Ajuan perubahan terkirim. Perubahan berlaku setelah disetujui admin prodi.'
         + (adaSitasi ? ' Sitasi per tahun langsung tersimpan.' : '')
       : ajukan ? 'Karya diajukan dan menunggu verifikasi admin prodi.'
       : draf ? 'Draf tersimpan. Belum dikirim ke admin; klik "Lengkapi & ajukan" bila sudah lengkap.'
       : 'Perubahan tersimpan. Karya kembali menunggu verifikasi admin prodi.');
-    bukaTab(mode === 'admin' ? 'semua' : 'saya');
+    bukaTab(mode === 'admin' ? (draf ? 'scholar' : 'semua') : 'saya');   // draf dibuka admin dari Impor Google Scholar
   }catch(err){
     gagal(err.code === '23505'
       ? (mode === 'ajuan' ? 'Karya ini sudah punya ajuan perubahan yang menunggu.'
@@ -1872,6 +1880,8 @@ function aksiUbah(k){
   const h = tolak ? `<span class="tag" style="background:#F7E7E7;color:#8C2F2F" title="Alasan admin: ${
       esc(tolak.catatan_admin || '-')}">perubahan ditolak</span>
     <button class="btn ghost sm" data-ut="${tolak.id}" data-alasan="${esc(tolak.catatan_admin || '-')}">Lihat alasan</button>` : '';
+  if(k.status === 'draf' && k.dilaporkan_oleh !== saya.id)   // hanya pelapor atau admin yang boleh mengubah draf (ubah_karya)
+    return '<span class="tag" title="Diimpor admin dari Google Scholar; admin melengkapi lalu mengajukannya">draf dari admin</span>';
   if(k.status === 'draf')
     return `<button class="btn sm" data-ubah="${k.id}" title="Draf belum dikirim ke admin">Lengkapi &amp; ajukan</button>`;
   return h + (k.dilaporkan_oleh === saya.id && k.status !== 'terverifikasi'

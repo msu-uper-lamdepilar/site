@@ -84,7 +84,7 @@
 // site/rencana-bukti.js; tests/js/tautan_privat.test.mjs memeriksa keduanya.
 // Versi kode ini (pemilik 2026-11-26): sidik isi Code.gs, diisi stamp_versions.py (jangan disunting tangan). Dikirim di
 // laporan kesehatan per jam; Dasbor membandingkannya dengan site/versi-apps-script.js untuk mengingatkan tempel ulang.
-var KODE_VERSI = 'fd3ecdab';
+var KODE_VERSI = '9f65ad73';
 
 var JENIS_PRIVAT = ['rekap_bkd', 'laporan_keuangan', 'laporan_audit_keuangan', 'dokumen_kerjasama', 'laporan_ami',
   'laporan_rtm', 'notulen', 'berkas_pribadi', 'data_mahasiswa', 'data_survei_mentah', 'daftar_hadir', 'kontrak_hibah',
@@ -178,6 +178,8 @@ function doPost(e) {
     if (req.kind === 'mhs_kabari') return json_(mhsKabari_(cfg, lecturer, req));
     // 251: email koordinasi jadwal seminar/sidang TA (Koordinator TA atau admin; hak diperiksa ta_koordinasi_siapkan).
     if (req.kind === 'ta_koordinasi') return json_(taKoordinasi_(cfg, lecturer, req));
+    // Impor Google Scholar (pemilik 2026-12-29): admin, satu profil publik per klik.
+    if (req.kind === 'scholar_profil') return json_(scholarProfil_(lecturer, req));
     var kind = req.kind || 'karya';
     // Pengingat email (pemilik 2026-11-11): admin mengirim dari akun Google prodi.
     if (kind === 'kirim_pengingat') {
@@ -628,6 +630,25 @@ function cplHitung_(cfg, lecturer, req) {
     throw new Error('GitHub menolak (HTTP ' + res.getResponseCode() + '): ' + res.getContentText().slice(0, 200));
   }
   return { ok: true, oleh: lecturer.email };
+}
+
+// Satu halaman profil Google Scholar untuk impor karya (pemilik 2026-12-29; site/impor-scholar.js). Hanya saat admin klik
+// Ambil: satu permintaan, tanpa jadwal dan tanpa pengulangan. robots.txt mengizinkan /citations?user= dan melarang cstart=
+// (halaman lanjutan), jadi paling banyak 100 karya terbaru. Penolakan Google dilaporkan apa adanya, tidak diakali.
+function scholarProfil_(lecturer, req) {
+  if (lecturer.peran !== 'admin') throw new Error('Impor Google Scholar khusus peran admin.');
+  var id = String(req.id || '');
+  if (!/^[\w-]{12}$/.test(id)) throw new Error('ID Google Scholar tidak sah.');
+  var res = UrlFetchApp.fetch('https://scholar.google.com/citations?user=' + id
+    + '&hl=en&oe=UTF-8&sortby=pubdate&pagesize=100', { muteHttpExceptions: true });
+  var kode = res.getResponseCode(), html = res.getContentText('UTF-8');
+  if (kode === 404) throw new Error('Profil Google Scholar dengan ID itu tidak ada atau tidak publik.');
+  var a = html.indexOf('id="gsc_prf_in"');
+  if (kode !== 200 || a < 0) {
+    throw new Error('Google Scholar menolak permintaan otomatis (HTTP ' + kode + '). Coba lagi lain waktu, atau pakai berkas halaman profil.');
+  }
+  var b = html.indexOf('</tbody>', html.indexOf('id="gsc_a_b"'));
+  return { ok: true, html: html.slice(a, b < 0 ? html.length : b) };
 }
 
 // Memicu GitHub Actions bangun-situs.yml (workflow_dispatch) setelah data publik berubah (pemilik 2026-11-19).
