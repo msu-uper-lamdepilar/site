@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { idScholar, bacaProfil, pecahTerbitan, jenisTerbitan, entriDari, drafEntri, namaMirip } from '../../site/impor-scholar.js';
+import { idScholar, bacaProfil, pecahTerbitan, jenisTerbitan, entriDari, drafEntri, namaMirip, pasangImporScholar } from '../../site/impor-scholar.js';
 
 const baris = (judul, penulis, terbit, tahun, sitasi, k) => `<tr class="gsc_a_tr"><td class="gsc_a_t"><a href="/citations?view_op=view_citation&amp;hl=en&amp;user=AbCdEfGhIjKl&amp;citation_for_view=AbCdEfGhIjKl:${k}" class="gsc_a_at">${judul}</a><div class="gs_gray">${penulis}</div><div class="gs_gray">${terbit}<span class="gs_oph">${tahun ? ', ' + tahun : ''}</span></div></td><td class="gsc_a_c"><a href="x" class="gsc_a_ac gs_ibl">${sitasi}</a></td><td class="gsc_a_y"><span class="gsc_a_h gsc_a_hc gs_ibl">${tahun}</span></td></tr>`;
 const HTML = `<div id="gsc_prf_in">Budi Contoh</div><table><tbody id="gsc_a_b">${
@@ -81,4 +81,14 @@ test('Code.gs: admin only, one permitted request, no retry when Google refuses',
     const t = gs(k, isi);
     assert.throws(() => t.jalan('admin', 'AbCdEfGhIjKl'), /menolak/); assert.equal(t.panggil.length, 1);
   }
+});
+
+test('empty lecturer list: the panel says so and links to Kelola dosen', () => {
+  const panel = dosen => {
+    const el = { value: '' }, wadah = { innerHTML: '', querySelector: () => el };
+    pasangImporScholar(wadah, { sb: null, saya: { id: 'a', nama: 'Admin', dtps: false }, dosen, ubah() {} });
+    return wadah.innerHTML;
+  };
+  assert.match(panel([]), /Belum ada dosen yang bisa dipilih[\s\S]*kelola-dosen\.html/);
+  assert.doesNotMatch(panel([{ id: 'b', nama: 'Budi' }]), /Belum ada dosen yang bisa dipilih/);
 });

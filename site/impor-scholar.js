@@ -114,7 +114,9 @@ export function pasangImporScholar(wadah, { sb, saya, dosen, ubah }) {
     <div class="grid">
       <div class="fld"><label for="gs_dosen">Dosen <span class="req">*</span></label>
         <select id="gs_dosen"><option value="">— pilih dosen —</option>${pilihan.map(d =>
-          `<option value="${esc(d.id)}" ${d.id === DOSEN_PILIH ? 'selected' : ''}>${esc(d.nama)}</option>`).join('')}</select></div>
+          `<option value="${esc(d.id)}" ${d.id === DOSEN_PILIH ? 'selected' : ''}>${esc(d.nama)}</option>`).join('')}</select>
+        ${pilihan.length ? '' : `<div class="sub" id="gs_tanpa_dosen"><b>Belum ada dosen yang bisa dipilih.</b> Tambahkan dosennya di
+          <a href="kelola-dosen.html">Kelola dosen</a> (peran Dosen, status Aktif), lalu muat ulang halaman ini.</div>`}</div>
       <div class="fld"><label for="gs_id">ID atau alamat profil Google Scholar <span class="req">*</span></label>
         <input id="gs_id" type="text" autocomplete="off" placeholder="https://scholar.google.com/citations?user=…">
         <div class="sub">ID = 12 huruf/angka sesudah <code>user=</code> pada alamat profil.</div></div>
